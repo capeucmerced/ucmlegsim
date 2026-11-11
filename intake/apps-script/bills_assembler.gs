@@ -347,6 +347,13 @@ function assembleBillPdf(spec) {
   // a copied list item keeps its indent but loses its number or bullet.
   // Restore each item's glyph and nesting, and rejoin items that shared
   // a list so numbering continues (1, 2, 3) instead of restarting.
+  // Docs' list presets such as "1) a) i)" are not in the API's glyph enum:
+  // getGlyphType() returns null for them, and an item with no glyph
+  // prints with no number at all. Those items get a glyph by nesting
+  // level instead (1. / a. / i.); numbering still continues because the
+  // items are rejoined to one list below.
+  var LEVEL_GLYPHS = [DocumentApp.GlyphType.NUMBER, DocumentApp.GlyphType.LATIN_LOWER,
+                      DocumentApp.GlyphType.ROMAN_LOWER];
   var listFor = {};   // source list id -> first item inserted for it
   for (var i = 0; i < source.getNumChildren(); i++) {
     var el = source.getChild(i).copy();
@@ -359,7 +366,8 @@ function assembleBillPdf(spec) {
       var id = src.getListId();
       if (listFor[id]) item.setListId(listFor[id]); else listFor[id] = item;
       item.setNestingLevel(src.getNestingLevel());
-      if (src.getGlyphType()) item.setGlyphType(src.getGlyphType());
+      item.setGlyphType(src.getGlyphType() ||
+                        LEVEL_GLYPHS[src.getNestingLevel() % LEVEL_GLYPHS.length]);
     } else if (t === DocumentApp.ElementType.TABLE) {
       body.insertTable(markerIndex + 1 + i, el);
     }
@@ -391,7 +399,10 @@ function assembleBillPdf(spec) {
  * the PDF to you. The sample covers everything the assembler handles: a
  * multi-paragraph digest with a "$", 2/3rds + fiscal flags, and legal
  * text with a numbered list (one sub-point nested under it), a bulleted
- * list, added (italic) and removed (struck) language. Touches no sheet
+ * list, added (italic) and removed (struck) language. (A real draft doc
+ * using Docs' "1) a) i)" preset is the case the glyph fallback exists
+ * for; the API can't build one here, so test that with a dummy filing.)
+ * Touches no sheet
  * row, takes no SB number, and trashes its temporary files, so the site
  * never sees it. Run it after any change to the bill assembly.
  */

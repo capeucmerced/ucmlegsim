@@ -16,18 +16,11 @@ execute:
 
 ## The Wire
 
-Live dispatches from the press corps — newest first.
-
 ```{r press-links}
 #| results: asis
 source("scripts/shared.R")
 pw <- form_url("Posts"); pe <- form_url("Editions")
-links <- c(
-  if (!is.na(pw)) sprintf('<a href="%s">Post to the Wire</a>', pw),
-  if (!is.na(pe)) sprintf('<a href="%s">Publish an edition</a>', pe)
-)
-if (length(links) > 0)
-  cat('<p class="table-note">', paste(links, collapse = " · "), '</p>', sep = "")
+if (!is.na(pw)) cat(sprintf('<p class="table-note"><a href="%s">Post to the Wire</a></p>', pw))
 ```
 
 <div class="wire-embed">
@@ -43,6 +36,9 @@ if (length(links) > 0)
 
 ```{r editions-links}
 #| results: asis
+# The editions form belongs with the papers, not the Wire
+if (!is.na(pe)) cat(sprintf('<p class="table-note"><a href="%s">Publish an edition</a></p>', pe))
+
 # Quick links to the class newspaper's editions, atop the outlet column.
 newspaper <- load_intake_editions()
 

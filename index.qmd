@@ -61,11 +61,14 @@ li <- function(items) {
 esc <- function(x) gsub("<", "&lt;", gsub("&", "&amp;", as.character(x)))
 
 # --- The Wire (live via js/feed.js) ----------------------------------------
-wire_card <- card(
-  "The Wire",
+# The same .wire-embed panel the News page uses (one look in both places),
+# spanning two rows of the desk; only the "All news" footer is extra here.
+wire_card <- paste0(
+  '<div class="wire-embed monitor-tall">',
+  '<div class="wire-head"><span>The Wire</span><span class="wire-live">live &middot; refreshes every minute</span></div>',
   '<div class="wire-feed" data-limit="20"></div>',
-  "news.html", "All news →",
-  tall = TRUE
+  '<a class="wire-foot" href="news.html">All news &rarr;</a>',
+  '</div>'
 )
 
 # --- Floor & Committee Action: latest votes --------------------------------

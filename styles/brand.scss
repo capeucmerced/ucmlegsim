@@ -698,19 +698,16 @@ $card-height:  22rem;
 
 .monitor-wide { grid-column: 1 / -1; }
 
-// The Wire's card runs double height — a full ticker column — with
-// tighter type than the feed gets on the Newsroom page.
-.monitor-card.monitor-tall {
+// The Wire on the desk is the same .wire-embed panel as on the News page
+// (styled below), spanning two rows at a fixed height; its feed scrolls.
+.wire-embed.monitor-tall {
   grid-row: span 2;
-  max-height: $wire-height;
-}
+  height: $wire-height;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 
-.monitor-card {
-  .wire-post { padding: 0.5rem 0; }
-  .wire-meta { font-size: 0.66rem; }
-  .wire-headline { font-size: 0.98rem; line-height: 1.3; }
-  .wire-dek { font-size: 0.8rem; }
-  .wire-more { font-size: 0.72rem; }
+  .wire-feed { flex: 1 1 auto; max-height: none; min-height: 0; }
 }
 
 // --- New-edition banner (added under the navbar by js/feed.js) ---------------
@@ -925,17 +922,22 @@ $card-height:  22rem;
 // --- The Wire as a live-feed embed -------------------------------------------
 // The feed sits in a fully bordered, tinted panel with a navy header strip
 // and a pulsing dot, so it reads as an embedded live ticker rather than
-// page text. Two homes, one look: the News page wraps its feed in
-// .wire-embed; the front page's Wire card (the tall card) is styled the
-// same way, with its card label serving as the header strip.
+// page text. The News page and the front page use the SAME markup
+// (.wire-embed > .wire-head + .wire-feed [+ .wire-foot]) and these rules,
+// so the two never drift apart. Type sizes are set here, once.
 $wire-panel: #eef1f5;   // cool tint behind the white post rows
 
-.wire-embed,
-.monitor-card.monitor-tall {
+.wire-embed {
   border: 1px solid rgba($navy, 0.45);
   border-radius: 4px;
   background: $wire-panel;
   box-shadow: 0 1px 3px rgba($navy, 0.1);
+
+  .wire-post { padding: 0.55rem 0.7rem; }
+  .wire-meta { font-size: 0.7rem; }
+  .wire-headline { font-size: 1.02rem; line-height: 1.3; }
+  .wire-dek { font-size: 0.84rem; }
+  .wire-more { font-size: 0.74rem; }
 }
 
 @keyframes wire-pulse {
@@ -944,8 +946,7 @@ $wire-panel: #eef1f5;   // cool tint behind the white post rows
   100% { box-shadow: 0 0 0 0 rgba(224, 73, 60, 0); }
 }
 
-.wire-embed .wire-head,
-.monitor-card.monitor-tall .card-label {
+.wire-embed .wire-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -970,7 +971,6 @@ $wire-panel: #eef1f5;   // cool tint behind the white post rows
     animation: wire-pulse 1.8s ease-out infinite;
   }
 }
-.monitor-card.monitor-tall .card-label { margin: 0 -0.85rem 0.3rem; }   // bleed over the card padding
 .wire-embed .wire-live {
   margin-left: auto;
   font-weight: 400;
@@ -987,17 +987,29 @@ $wire-panel: #eef1f5;   // cool tint behind the white post rows
   scrollbar-color: rgba($navy, 0.3) transparent;
 }
 
-.wire-embed .wire-post,
-.monitor-card.monitor-tall .wire-post {
+.wire-embed .wire-post {
   background: #fff;
   border: 1px solid rgba($navy, 0.14);
   border-radius: 3px;
-  padding: 0.55rem 0.7rem;
   margin: 0.45rem 0;
   &:last-child { border-bottom: 1px solid rgba($navy, 0.14); }
 }
-.wire-embed .wire-empty,
-.monitor-card.monitor-tall .wire-empty { padding: 0.6rem 0.2rem; }
+.wire-embed .wire-empty { padding: 0.6rem 0.2rem; }
+
+// the desk's "All news" footer row (the News page has none: it is the destination)
+.wire-embed .wire-foot {
+  display: block;
+  flex: none;
+  padding: 0.4rem 0.85rem;
+  border-top: 1px solid rgba($navy, 0.2);
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: $gold-text;
+  text-decoration: none;
+  &:hover { color: $navy; }
+}
 
 // --- Roll-call blocks on bill pages ------------------------------------------
 details.rollcall {
