@@ -30,7 +30,10 @@ if (length(links) > 0)
   cat('<p class="table-note">', paste(links, collapse = " · "), '</p>', sep = "")
 ```
 
+<div class="wire-embed">
+<div class="wire-head"><span>The Wire</span><span class="wire-live">live &middot; refreshes every minute</span></div>
 <div class="wire-feed"></div>
+</div>
 
 :::
 

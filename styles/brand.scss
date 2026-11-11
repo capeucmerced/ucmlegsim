@@ -922,6 +922,83 @@ $card-height:  22rem;
 
 .wire-empty { color: $muted; font-style: italic; }
 
+// --- The Wire as a live-feed embed -------------------------------------------
+// The feed sits in a fully bordered, tinted panel with a navy header strip
+// and a pulsing dot, so it reads as an embedded live ticker rather than
+// page text. Two homes, one look: the News page wraps its feed in
+// .wire-embed; the front page's Wire card (the tall card) is styled the
+// same way, with its card label serving as the header strip.
+$wire-panel: #eef1f5;   // cool tint behind the white post rows
+
+.wire-embed,
+.monitor-card.monitor-tall {
+  border: 1px solid rgba($navy, 0.45);
+  border-radius: 4px;
+  background: $wire-panel;
+  box-shadow: 0 1px 3px rgba($navy, 0.1);
+}
+
+@keyframes wire-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(224, 73, 60, 0.55); }
+  70%  { box-shadow: 0 0 0 7px rgba(224, 73, 60, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(224, 73, 60, 0); }
+}
+
+.wire-embed .wire-head,
+.monitor-card.monitor-tall .card-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background: $navy;
+  color: #fff;
+  border-bottom: 2px solid $gold;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+
+  // the pulsing dot that says "live"
+  &::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #e0493c;
+    animation: wire-pulse 1.8s ease-out infinite;
+  }
+}
+.monitor-card.monitor-tall .card-label { margin: 0 -0.85rem 0.3rem; }   // bleed over the card padding
+.wire-embed .wire-live {
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.85;
+}
+
+.wire-embed .wire-feed {
+  padding: 0.3rem 0.75rem 0.5rem;
+  max-height: 42rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba($navy, 0.3) transparent;
+}
+
+.wire-embed .wire-post,
+.monitor-card.monitor-tall .wire-post {
+  background: #fff;
+  border: 1px solid rgba($navy, 0.14);
+  border-radius: 3px;
+  padding: 0.55rem 0.7rem;
+  margin: 0.45rem 0;
+  &:last-child { border-bottom: 1px solid rgba($navy, 0.14); }
+}
+.wire-embed .wire-empty,
+.monitor-card.monitor-tall .wire-empty { padding: 0.6rem 0.2rem; }
+
 // --- Roll-call blocks on bill pages ------------------------------------------
 details.rollcall {
   border-left: 2px solid $gold;
