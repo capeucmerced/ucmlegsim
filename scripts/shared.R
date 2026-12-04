@@ -94,6 +94,27 @@ BUILD_CACHE_TTL  <- 2 * 60 * 60   # seconds; must comfortably exceed one build
 INTAKE_CACHE_DIR <- file.path(".quarto", "intake-cache")
 SHEET_CACHE_DIR  <- file.path(".quarto", "sheet-cache")
 
+# Why the newest fetch of a source failed, by view name or sheet URL. The
+# build's failure message quotes it (scripts/build_data_snapshot.R), so a
+# failed run's page says what broke without anyone opening a log.
+FETCH_FAIL_REASON <- new.env()
+
+# An Apps Script error page (HTML) reduced to the message it carries.
+gateway_error_text <- function(html) {
+  tryCatch({
+    x <- iconv(html, "UTF-8", "UTF-8", sub = "")
+    x <- gsub("(?is)<(style|script)\\b.*?</\\1>", " ", x, perl = TRUE)
+    x <- gsub("<[^>]*>", " ", x)
+    for (e in list(c("&quot;", "\""), c("&#39;", "'"), c("&lt;", "<"),
+                   c("&gt;", ">"), c("&nbsp;", " "), c("&amp;", "&"))) {
+      x <- gsub(e[1], e[2], x, fixed = TRUE)
+    }
+    x <- sub("^Error ", "", trimws(gsub("\\s+", " ", x)))   # the page's title
+    if (!nzchar(x)) return("an empty page")
+    if (nchar(x) > 300) paste0(substr(x, 1, 300), "...") else x
+  }, error = function(e) "a page that could not be read")
+}
+
 # Fetch one gateway view (with retries — a single flaky response must not
 # silently become "no data"), through the per-build snapshot cache.
 read_intake_json <- function(view) {
@@ -103,26 +124,40 @@ read_intake_json <- function(view) {
     return(jsonlite::fromJSON(cache_file))
   }
 
+  why <- ""
   for (attempt in 1:3) {
-    txt <- tryCatch({
-      # curl (not base url connections): Apps Script answers through a
-      # redirect that base R handles unreliably, and wants a user agent
-      h <- curl::new_handle(followlocation = TRUE, useragent = "ucmlegsim-build/1.0")
-      resp <- curl::curl_fetch_memory(paste0(INTAKE_API_URL, "?view=", view), handle = h)
-      rawToChar(resp$content)
-    }, error = function(e) NA_character_)
+    # curl (not base url connections): Apps Script answers through a
+    # redirect that base R handles unreliably, and wants a user agent.
+    # The time limit: Google itself stops a gateway request at six
+    # minutes, so past that nothing is coming. (With no limit, a build in
+    # Dec 2026 sat for an hour on requests Google never answered.)
+    h <- curl::new_handle(followlocation = TRUE, useragent = "ucmlegsim-build/1.0",
+                          connecttimeout = 30L, timeout = 400L)
+    resp <- tryCatch(
+      curl::curl_fetch_memory(paste0(INTAKE_API_URL, "?view=", view), handle = h),
+      error = function(e) e)
 
-    if (!is.na(txt) && startsWith(trimws(txt), "{")) {
-      j <- tryCatch(jsonlite::fromJSON(txt), error = function(e) NULL)
-      if (!is.null(j)) {
-        if (!dir.exists(INTAKE_CACHE_DIR)) dir.create(INTAKE_CACHE_DIR, recursive = TRUE)
-        writeLines(txt, cache_file, useBytes = TRUE)
-        return(j)
+    if (inherits(resp, "error")) {
+      why <- paste0("no answer: ", conditionMessage(resp))
+    } else {
+      txt <- tryCatch(rawToChar(resp$content), error = function(e) "")
+      if (startsWith(trimws(txt), "{")) {
+        j <- tryCatch(jsonlite::fromJSON(txt), error = function(e) NULL)
+        if (!is.null(j)) {
+          if (!dir.exists(INTAKE_CACHE_DIR)) dir.create(INTAKE_CACHE_DIR, recursive = TRUE)
+          writeLines(txt, cache_file, useBytes = TRUE)
+          return(j)
+        }
+        why <- "the gateway's answer was not valid JSON"
+      } else {
+        why <- paste0("the gateway answered: ", gateway_error_text(txt))
       }
     }
     if (attempt < 3) Sys.sleep(2 * attempt)
   }
-  message("WARNING: intake endpoint gave no usable JSON after 3 tries — view: ", view)
+  assign(view, why, envir = FETCH_FAIL_REASON)
+  message("WARNING: intake endpoint gave no usable JSON after 3 tries — view: ", view,
+          " (", why, ")")
   NULL
 }
 
@@ -304,6 +339,7 @@ read_sheet_safe <- function(url) {
     d
   },
     error = function(e) {
+      assign(url, conditionMessage(e), envir = FETCH_FAIL_REASON)
       message("WARNING: could not read sheet (", conditionMessage(e), ") — continuing with no data: ", url)
       data.frame()
     }

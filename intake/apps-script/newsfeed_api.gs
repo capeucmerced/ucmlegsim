@@ -53,6 +53,9 @@ function doGet(e) {
            : view === 'forms'       ? buildFormsJson()
            : buildPostsJson();
 
+  // (The cache refuses anything over 100 KB. The bills view outgrew that
+  // in fall 2026, so it is rebuilt on every request: only the site build
+  // asks for it, so that is fine.)
   try { cache.put('json-' + view, json, 30); } catch (err) {}
   return ContentService.createTextOutput(json)
     .setMimeType(ContentService.MimeType.JSON);
@@ -121,7 +124,6 @@ function buildBillsJson() {
     }
     var cStat   = head.indexOf('Status');
 
-    var billsFolder = filesSubfolder('bills');
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
       if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
@@ -131,7 +133,6 @@ function buildBillsJson() {
       var who = senByEmail[String(r[cMail]).toLowerCase().trim()];
       if (!who) continue;
 
-      var slug = String(who.last).toUpperCase().replace(/ /g, '_');
       var cellv = function (c) { return c >= 0 ? String(r[c] || '') : ''; };
       var earlier = bySb[sb] || { subject: '', digest: '', flags: '', topic: '', topic2: '' };
 
@@ -154,8 +155,6 @@ function buildBillsJson() {
         party:    String(who.party),
         fileId:   ''
       };
-      var pdfs = billsFolder.getFilesByName(slug + '_SB' + sb + '.pdf');
-      if (pdfs.hasNext()) entry.fileId = pdfs.next().getId();
 
       // rows are in submission order, so later rows overwrite earlier
       bySb[sb] = entry;
@@ -164,13 +163,22 @@ function buildBillsJson() {
 
   var out = Object.keys(bySb).map(function (k) { return bySb[k]; });
 
+  // Each bill's current PDF (bills/SLUG_SBn.pdf): one Drive search per
+  // BILL, made below. It used to be made in the loop above, once per ROW,
+  // with every result but each bill's last thrown away: by December 2026
+  // that was about 300 searches, and this view took over a minute.
+  var billsFolder = out.length ? filesSubfolder('bills') : null;
+
   // Archived pre-amendment versions (previous_bills/SLUG_SBn_vN.pdf, created
   // by archiveCurrentVersion): matched back to their bill so the site can
   // build each page's Previous Text tab. One folder scan covers all bills.
   var entryByName = {};
   out.forEach(function (b) {
+    var name = String(b.last).toUpperCase().replace(/ /g, '_') + '_SB' + b.sb;
+    var pdfs = billsFolder.getFilesByName(name + '.pdf');
+    if (pdfs.hasNext()) b.fileId = pdfs.next().getId();
     b.prev = [];
-    entryByName[String(b.last).toUpperCase().replace(/ /g, '_') + '_SB' + b.sb] = b;
+    entryByName[name] = b;
   });
   var prevFiles = filesSubfolder('previous_bills').getFiles();
   while (prevFiles.hasNext()) {

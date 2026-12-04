@@ -330,7 +330,7 @@ the site shows it after the next build.
 | One senator has three or four bills | Told to amend, they chose "New bill" again | Keep the good copies, **void** the others (below) |
 | Subject is a paragraph, or ends in ".." | The short subject is a title of a few words | Amendment with only "Updated short subject" filled |
 | A bill is missing from the site and two senators' rows show the same SB number | Filed within seconds of each other; both took the same number and the site shows only the later row (a numbering lock added Oct 2026 should prevent this) | Run `repairDuplicateBillNumbers()` — the buried bill is re-filed under the next free number, no resubmission |
-| Student says they filed; no bill | Wrong Google account (not their registered one). The row is marked `void: not a registered senator account` and the sender is emailed why. (Before Dec 2026 this was silent: those rows have a blank SB Number and a blank Status.) | Refile from the registered account; Check My Role confirms which account that is |
+| Student says they filed; no bill | Wrong Google account (not their registered one). The row is marked `void: not a registered senator account` and the sender is emailed why. (Before Dec 2026 this was silent: those rows have a blank SB Number and a blank Status, and `listUnnumberedBills()` lists them.) | Refile from the registered account: the form shows the account it is recording at its top, with a Switch account link. Check My Role confirms which account is registered |
 
 To tell whether a student wrote their text before or after submitting:
 open the draft doc (its ID is in their Roster row's Bill Doc cells) and
@@ -368,8 +368,9 @@ table above disappears):
    text is what you remove. Everything else is plain. Don't color.
 3. Then fill in the form from your registered Google account. The
    subject is a short title, no period.
-4. A confirmation email with your PDF arrives in a minute or two. Read
-   it. No email means wrong account and nothing was filed.
+4. An email arrives in a minute or two. "Filed", with your PDF: read
+   it. "Not filed": it says why, usually the wrong Google account (the
+   form shows the account at its top). No email at all: ask me.
 5. To fix anything after submitting, choose **Amendment**. Never choose
    "New bill" a second time for the same bill.
 
@@ -574,17 +575,35 @@ resubmit.
 **Submissions land but no rebuild follows:** the token (§4). Check
 Executions for a 401/403 on the rebuild call.
 
-**The build fails at "build_data_snapshot" with "Could not snapshot
-these data sources":** by design. The first build step fetches every
-data source once (so all pages agree), and it *stops the build* rather
-than publish pages with missing data — the live site keeps serving the
-last good build. The error names what it couldn't reach: an intake
-view means the gateway (check the Wire fix above and Apps Script
-Executions); a vote sheet means the published-CSV links in
-`scripts/shared.R` (did the votes workbook get re-published or moved?).
-Transient Google hiccups fix themselves on the next hourly run.
-Rendering locally with no internet: `LEGSIM_OFFLINE=1 quarto render`
-reuses the last snapshot instead of fetching.
+**The build fails at its first step, "Could not read …":** by design.
+The first build step fetches every data source once (so all pages
+agree), and it *stops the build* rather than publish pages with
+missing data — the live site keeps serving the last good build. The
+message is on the failed run's own page (no log-reading): it names the
+source that could not be read and quotes what Google answered.
+
+- `intake view "bills" (the gateway answered: The "Bills" tab has no
+  column starting with "Timestamp" …)`: a header cell in row 1 of that
+  tab was typed over (Dec 2026: a stray "mai" in Bills!A1 failed three
+  builds in a row). Retype the header; the next build works.
+- `(no answer: Timeout …)`: Google never responded. The next run
+  usually works. If it keeps happening, open the gateway URL with
+  `?view=` plus that name in a browser, and check Apps Script
+  Executions.
+- `vote sheet …`: the published-CSV links in `scripts/shared.R` (did
+  the votes workbook get re-published or moved?).
+
+The step stops at the first source it cannot read. A row with no valid
+Timestamp never breaks a view: it is skipped, so a row you type by
+hand into an intake tab is ignored until it has one. Rendering locally
+with no internet: `LEGSIM_OFFLINE=1 quarto render` reuses the last
+snapshot instead of fetching.
+
+**A red X at "Deploy to GitHub Pages" after a green render:** GitHub's
+side. `No artifacts named "github-pages" were found` means its API was
+not yet listing the site uploaded seconds earlier (Dec 2026, twice in
+one week). The workflow waits and retries once by itself; if the retry
+fails too, the next build deploys. Nothing to fix.
 
 **Vote tallies don't add up, or a vote tab grows "Column 13"-style
 headers:** two Google Sheets *Table* quirks. A vote typed with a stray
@@ -597,16 +616,6 @@ missing from a vote tab altogether is not on the Roster as a senator
 (they have not registered yet) — resync after they do. A tab whose vote
 cells have no Aye/No/Abstain dropdown: run `setupVoteSheets()` — it (and
 every column sync) puts the dropdown on every senator column.
-
-**The build fails at the snapshot step naming one intake view, and
-opening that view's gateway URL shows an "Error" page instead of JSON**
-(Dec 2026: `?view=bills`, "RangeError: Invalid time value"): a row in
-that intake tab has a blank or non-date Timestamp. Forms always write a
-timestamp, so the row was typed or edited by hand. Give it a real
-date-time (copy a neighbor's) or `void` it, and the view recovers at
-once. Since the fix in `newsfeed_api.gs` such rows are simply skipped —
-which also means a row you type by hand into an intake tab is ignored
-until it has a valid Timestamp.
 
 **The Wire is empty / "connects when the session begins":** the
 gateway. Check `FEED_URL` in `js/feed.js` is the current `/exec` URL.

@@ -43,11 +43,14 @@ function handleBillSubmit(e) {
         'Not filed: this Google account is not registered as a senator',
         'Your bill submission was NOT filed. It came from ' + row['Email Address'] +
         ', which is not registered as a senator in the simulation.\n\n' +
-        'This almost always means you were signed in to a different Google ' +
-        'account than the one you registered with. Open the form again while ' +
-        'signed in with your registered account and submit once more.\n\n' +
-        'Not sure which account that is? Use "Check my role" in the Filing ' +
-        'Cabinet from each of your accounts.'
+        'This almost always means the form was open under a different Google ' +
+        'account than the one you registered with. Open the form again, check ' +
+        'the account shown at the top of the form, switch to your registered ' +
+        'account there, and submit once more.\n\n' +
+        'Not sure which account is registered? It is the one your "LegSim — ' +
+        'SB Draft" docs are shared with. Or submit "Check my role" (in the ' +
+        'site\'s Filing Cabinet) from each account: it emails back what that ' +
+        'account is registered as.'
       );
     } catch (mailErr) {
       console.error('Could not email the sender: ' + mailErr);
@@ -542,17 +545,20 @@ function repairDuplicateBillNumbers() {
 }
 
 // --- Bills that were submitted but never filed ------------------------------
-// A new-bill row with no SB Number means the handler quit before
-// numbering (account not on the Roster as a senator) or never ran
-// (Google failed the trigger). listUnnumberedBills() reports each such
-// row and why; refileUnnumberedBills() files the ones that can be filed.
+// A row with no SB Number and no Status means the handler never ran
+// (Google failed the trigger), failed partway (the admin was emailed a
+// "handler error on Bills"), or, before Dec 2026, came from an account
+// that is not a registered senator (that case is now marked void and
+// the sender is told). listUnnumberedBills() reports each such row and
+// why; refileUnnumberedBills() files the new bills that can be filed.
+// An amendment that was never processed is resubmitted by the senator.
 
 /** Why a Bills row cannot be filed right now ('' when it can). */
 function billRowProblem_(rowObj) {
   var who = rosterLookup(rowObj['Email Address']);
   if (!who) return 'this account is not on the Roster';
-  if (who['Role'] !== 'senator') {
-    return 'Roster Role cell must be exactly "senator" (found "' + who['Role'] + '")';
+  if (String(who['Role']).toLowerCase().trim() !== 'senator') {
+    return 'this account\'s Roster Role is "' + who['Role'] + '", not senator';
   }
   var draft = String(valueByPrefix(rowObj, 'Which of your two draft docs'));
   if (!(/[B2]/.test(draft) ? who['Bill Doc 2'] : who['Bill Doc 1'])) {

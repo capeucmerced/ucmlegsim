@@ -90,13 +90,20 @@ jobs:
         with:
           path: _site
 
-      # A deploy can fail within a second on GitHub's side (a 5xx, or the
-      # previous deployment still being finalized) after a perfectly good
-      # half-hour render. One retry beats rebuilding everything.
+      # A deploy can fail within a second after a perfectly good half-hour
+      # render. Both times it has (Dec 2 and Dec 4, 2026) the error was
+      # 'No artifacts named "github-pages" were found for this workflow
+      # run': GitHub's own API was not yet listing the site uploaded a few
+      # seconds earlier. So on a failure: wait, then retry once. That
+      # beats rebuilding everything.
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
         continue-on-error: true
+
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
 
       - name: Retry the deploy once
         if: steps.deployment.outcome == 'failure'

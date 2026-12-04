@@ -29,29 +29,42 @@ if (Sys.getenv("LEGSIM_OFFLINE") == "1") {
   unlink(INTAKE_CACHE_DIR, recursive = TRUE)
   unlink(SHEET_CACHE_DIR,  recursive = TRUE)
 
-  failed <- character(0)
+  # Each source is fetched once, with retries inside. This step stops at
+  # the FIRST source it cannot read: the build fails either way, and
+  # waiting on the rest (each can take minutes to time out) only holds up
+  # the next build.
+  failed <- NULL
 
-  # The intake gateway, one fetch per live view (read_intake_json retries
-  # internally before giving up)
+  # The intake gateway, one fetch per live view
   for (view in INTAKE_LIVE) {
-    if (is.null(read_intake_json(view))) failed <- c(failed, paste("intake view:", view))
+    if (is.null(read_intake_json(view))) {
+      failed <- paste0("intake view \"", view, "\" (", FETCH_FAIL_REASON[[view]], ")")
+      break
+    }
   }
 
   # The five vote tabs. A successful read always has columns (the header
   # row), even before any votes exist — zero columns means the fetch failed.
-  for (code in names(VOTE_SHEET_URLS)) {
+  if (is.null(failed)) for (code in names(VOTE_SHEET_URLS)) {
     ok <- FALSE
     for (attempt in 1:3) {
       if (ncol(read_sheet_safe(VOTE_SHEET_URLS[[code]])) > 0) { ok <- TRUE; break }
       if (attempt < 3) Sys.sleep(2 * attempt)
     }
-    if (!ok) failed <- c(failed, paste("vote sheet:", code))
+    if (!ok) {
+      failed <- paste0("vote sheet \"", code, "\" (",
+                       FETCH_FAIL_REASON[[VOTE_SHEET_URLS[[code]]]], ")")
+      break
+    }
   }
 
-  if (length(failed) > 0) {
-    stop("Could not snapshot these data sources — stopping the build rather than ",
-         "publishing pages with missing data:\n  ",
-         paste(failed, collapse = "\n  "),
+  if (!is.null(failed)) {
+    # What broke goes on the FIRST line: that line is what GitHub shows on
+    # the failed run's page, so nobody has to open a log to learn it.
+    # (Error text from the network can span lines: fold it onto one.)
+    failed <- gsub("\\s+", " ", failed)
+    stop("Could not read ", failed, " — stopping the build rather than ",
+         "publishing pages with missing data. The last good site stays up.",
          "\n(Rendering offline on purpose? LEGSIM_OFFLINE=1 quarto render)")
   }
   message("Data snapshot complete: ", length(INTAKE_LIVE), " intake views + ",
