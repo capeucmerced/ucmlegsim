@@ -102,8 +102,8 @@ function buildBillsJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime   = colStartingWith(head, 'Timestamp');
-    var cMail   = colStartingWith(head, 'Email Address');
+    var cTime   = needCol_(head, 'Timestamp', 'Bills');
+    var cMail   = needCol_(head, 'Email Address', 'Bills');
     var cSubj   = colStartingWith(head, 'Short subject');
     var cDig    = colStartingWith(head, 'Digest');
     var cFlags  = colStartingWith(head, 'Flags');
@@ -115,6 +115,10 @@ function buildBillsJson() {
     var cUpTop  = colStartingWith(head, 'Updated primary topic');
     var cUpTop2 = colStartingWith(head, 'Updated secondary topic');
     var cSb     = head.indexOf('SB Number');
+    if (cSb === -1) {
+      throw new Error('The "Bills" tab has no "SB Number" column. Its header row ' +
+                      '(row 1) was probably edited: restore that header and this view works again.');
+    }
     var cStat   = head.indexOf('Status');
 
     var billsFolder = filesSubfolder('bills');
@@ -299,10 +303,10 @@ function buildEditionsJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime = colStartingWith(head, 'Timestamp');
-    var cMail = colStartingWith(head, 'Email Address');
-    var cEd   = colStartingWith(head, 'Edition name');
-    var cLink = colStartingWith(head, 'Link to the edition');
+    var cTime = needCol_(head, 'Timestamp', 'Editions');
+    var cMail = needCol_(head, 'Email Address', 'Editions');
+    var cEd   = needCol_(head, 'Edition name', 'Editions');
+    var cLink = needCol_(head, 'Link to the edition', 'Editions');
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
       if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
@@ -347,10 +351,10 @@ function buildLettersJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime   = colStartingWith(head, 'Timestamp');
-    var cMail   = colStartingWith(head, 'Email Address');
-    var cBill   = colStartingWith(head, 'Which bill');
-    var cPos    = colStartingWith(head, 'Position');
+    var cTime   = needCol_(head, 'Timestamp', 'Letters');
+    var cMail   = needCol_(head, 'Email Address', 'Letters');
+    var cBill   = needCol_(head, 'Which bill', 'Letters');
+    var cPos    = needCol_(head, 'Position', 'Letters');
     var cStatus = colStartingWith(head, 'Status');
 
     for (var j = 1; j < rows.length; j++) {
@@ -393,10 +397,10 @@ function buildSpendingJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime  = colStartingWith(head, 'Timestamp');
-    var cMail  = colStartingWith(head, 'Email Address');
-    var cRecip = colStartingWith(head, 'Who received');
-    var cAmt   = colStartingWith(head, 'Amount');
+    var cTime  = needCol_(head, 'Timestamp', 'Spending');
+    var cMail  = needCol_(head, 'Email Address', 'Spending');
+    var cRecip = needCol_(head, 'Who received', 'Spending');
+    var cAmt   = needCol_(head, 'Amount', 'Spending');
     var cStat  = head.indexOf('Status');   // refused contributions are voided
 
     for (var j = 1; j < rows.length; j++) {
@@ -428,10 +432,10 @@ function buildTransfersJson() {
   var out = [];
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues(), head = rows[0];
-    var cTime  = colStartingWith(head, 'Timestamp');
-    var cMail  = colStartingWith(head, 'Email Address');
-    var cRecip = colStartingWith(head, 'Who receives');
-    var cAmt   = colStartingWith(head, 'Amount');
+    var cTime  = needCol_(head, 'Timestamp', 'Transfers');
+    var cMail  = needCol_(head, 'Email Address', 'Transfers');
+    var cRecip = needCol_(head, 'Who receives', 'Transfers');
+    var cAmt   = needCol_(head, 'Amount', 'Transfers');
     var cStat  = head.indexOf('Status');
     var districtByEmail = senatorDistrictMap_();   // transfers.gs
     for (var j = 1; j < rows.length; j++) {
@@ -460,6 +464,23 @@ function buildTransfersJson() {
 function isoTime_(v) {
   var d = new Date(v);
   return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** Index of the column whose header starts with `prefix`, for a column
+ *  the view cannot work without. If the tab has no such header the view
+ *  FAILS with a message that says which tab and which column, instead
+ *  of returning an empty list: an empty list is valid JSON, so the site
+ *  would publish it and a whole section would silently vanish. (Dec
+ *  2026: the Bills tab's "Timestamp" header was overtyped with "mai".)
+ *  A failing view stops the site build, which keeps the last good site. */
+function needCol_(head, prefix, tab) {
+  var c = colStartingWith(head, prefix);
+  if (c === -1) {
+    throw new Error('The "' + tab + '" tab has no column starting with "' + prefix +
+                    '". Its header row (row 1) was probably edited: restore that ' +
+                    'header and this view works again.');
+  }
+  return c;
 }
 
 function colStartingWith(head, prefix) {
@@ -492,9 +513,9 @@ function buildPostsJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime = colStartingWith(head, 'Timestamp');
-    var cMail = colStartingWith(head, 'Email Address');
-    var cHead = colStartingWith(head, 'Headline');
+    var cTime = needCol_(head, 'Timestamp', 'Posts');
+    var cMail = needCol_(head, 'Email Address', 'Posts');
+    var cHead = needCol_(head, 'Headline', 'Posts');
     var cDesc = colStartingWith(head, 'Description');
     var cLink = colStartingWith(head, 'Link');
 
@@ -543,9 +564,9 @@ function buildStoriesJson() {
   if (sheet && sheet.getLastRow() > 1) {
     var rows = sheet.getDataRange().getValues();
     var head = rows[0];
-    var cTime = colStartingWith(head, 'Timestamp');
-    var cMail = colStartingWith(head, 'Email Address');
-    var cHead = colStartingWith(head, 'Headline');
+    var cTime = needCol_(head, 'Timestamp', 'Stories');
+    var cMail = needCol_(head, 'Email Address', 'Stories');
+    var cHead = needCol_(head, 'Headline', 'Stories');
     var cDek  = colStartingWith(head, 'Subhead');
     var cPdf  = head.indexOf('Story File');
     var cImg  = head.indexOf('Image File');

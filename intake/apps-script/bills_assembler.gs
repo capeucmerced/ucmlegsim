@@ -29,8 +29,29 @@ var SB_NUMBER_FLOOR = 0;
 function handleBillSubmit(e) {
   var row = rowAsObject(e);
   var who = rosterLookup(row['Email Address']);
-  if (!who || who['Role'] !== 'senator') {
+  if (!who || String(who['Role']).toLowerCase().trim() !== 'senator') {
+    // Nearly always a student signed in to a different Google account
+    // than the one they registered with. This used to return silently:
+    // the row sat unnumbered and nobody was told (in Dec 2026 a senator
+    // filed the same amendment three times that way and lost a day). So
+    // the row is marked and the sender hears about it at once.
     console.error('Bill filed by non-senator account: ' + row['Email Address']);
+    setScriptColumn_(e, 'Status', 'void: not a registered senator account');
+    try {
+      GmailApp.sendEmail(
+        row['Email Address'],
+        'Not filed: this Google account is not registered as a senator',
+        'Your bill submission was NOT filed. It came from ' + row['Email Address'] +
+        ', which is not registered as a senator in the simulation.\n\n' +
+        'This almost always means you were signed in to a different Google ' +
+        'account than the one you registered with. Open the form again while ' +
+        'signed in with your registered account and submit once more.\n\n' +
+        'Not sure which account that is? Use "Check my role" in the Filing ' +
+        'Cabinet from each of your accounts.'
+      );
+    } catch (mailErr) {
+      console.error('Could not email the sender: ' + mailErr);
+    }
     return;
   }
 
