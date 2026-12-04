@@ -90,6 +90,14 @@ jobs:
         with:
           path: _site
 
+      # A deploy can fail within a second on GitHub's side (a 5xx, or the
+      # previous deployment still being finalized) after a perfectly good
+      # half-hour render. One retry beats rebuilding everything.
       - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Retry the deploy once
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

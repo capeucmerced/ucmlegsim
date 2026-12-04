@@ -598,6 +598,16 @@ missing from a vote tab altogether is not on the Roster as a senator
 cells have no Aye/No/Abstain dropdown: run `setupVoteSheets()` — it (and
 every column sync) puts the dropdown on every senator column.
 
+**The build fails at the snapshot step naming one intake view, and
+opening that view's gateway URL shows an "Error" page instead of JSON**
+(Dec 2026: `?view=bills`, "RangeError: Invalid time value"): a row in
+that intake tab has a blank or non-date Timestamp. Forms always write a
+timestamp, so the row was typed or edited by hand. Give it a real
+date-time (copy a neighbor's) or `void` it, and the view recovers at
+once. Since the fix in `newsfeed_api.gs` such rows are simply skipped —
+which also means a row you type by hand into an intake tab is ignored
+until it has a valid Timestamp.
+
 **The Wire is empty / "connects when the session begins":** the
 gateway. Check `FEED_URL` in `js/feed.js` is the current `/exec` URL.
 If someone redeployed the web app as a *new deployment*, the URL

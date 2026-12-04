@@ -120,6 +120,7 @@ function buildBillsJson() {
     var billsFolder = filesSubfolder('bills');
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (cStat >= 0 && r[cStat]) continue;          // void rows are ignored
       var sb = parseInt(r[cSb], 10);
       if (isNaN(sb)) continue;                       // never got a number
@@ -136,7 +137,7 @@ function buildBillsJson() {
                  : cellv(cUpTop2) || cellv(cTop2) || earlier.topic2;
 
       var entry = {
-        time:     new Date(r[cTime]).toISOString(),
+        time:     isoTime_(r[cTime]),
         sb:       sb,
         subject:  cellv(cUpSubj) || cellv(cSubj) || earlier.subject,
         digest:   cellv(cUpDig)  || cellv(cDig)  || earlier.digest,
@@ -213,7 +214,7 @@ function buildAssignmentsJson() {
   });
 
   return JSON.stringify({ assignments: {
-    time: new Date(last[headIndexByPrefix(head, 'Timestamp')]).toISOString(),
+    time: isoTime_(last[headIndexByPrefix(head, 'Timestamp')]),
     committees: committees,
     leadership: {
       protem:   one('Pro Tem'),
@@ -304,9 +305,10 @@ function buildEditionsJson() {
     var cLink = colStartingWith(head, 'Link to the edition');
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (!r[cEd] && !r[cLink]) continue;
       out.push({
-        time:    new Date(r[cTime]).toISOString(),
+        time:    isoTime_(r[cTime]),
         edition: String(r[cEd] || ''),
         link:    String(r[cLink] || ''),
         outlet:  outletByEmail[String(r[cMail]).toLowerCase().trim()] || ''
@@ -353,6 +355,7 @@ function buildLettersJson() {
 
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (cStatus >= 0 && r[cStatus]) continue; // superseded/void rows stay private history
       var who = orgByEmail[String(r[cMail]).toLowerCase().trim()];
       if (!who || !r[cBill]) continue;
@@ -369,7 +372,7 @@ function buildLettersJson() {
       var billMatch = String(r[cBill]).match(/(\d+)/);
       if (!billMatch || !idMatch) continue;
       out.push({
-        time:     new Date(r[cTime]).toISOString(),
+        time:     isoTime_(r[cTime]),
         org:      who,
         bill:     parseInt(billMatch[1], 10),
         position: String(r[cPos]),
@@ -398,6 +401,7 @@ function buildSpendingJson() {
 
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (cStat >= 0 && r[cStat]) continue;
       var who = orgByEmail[String(r[cMail]).toLowerCase().trim()];
       if (!who || !r[cRecip]) continue; // no org registered -> not a contribution
@@ -405,7 +409,7 @@ function buildSpendingJson() {
       var recip = String(r[cRecip]);
       var dm = recip.match(/^SD-(\d+)/);
       out.push({
-        time:      new Date(r[cTime]).toISOString(),
+        time:      isoTime_(r[cTime]),
         org:       who,
         district:  dm ? parseInt(dm[1], 10) : null,
         recipient: recip.replace(/^SD-\d+\s*·\s*/, '').replace(/\s*\([DR]\)\s*$/, ''),
@@ -432,12 +436,13 @@ function buildTransfersJson() {
     var districtByEmail = senatorDistrictMap_();   // transfers.gs
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (cStat >= 0 && r[cStat]) continue;
       var from = districtByEmail[String(r[cMail]).toLowerCase().trim()];
       var dm = String(r[cRecip] || '').match(/^SD-(\d+)/);
       if (!from || !dm) continue;
       out.push({
-        time:   new Date(r[cTime]).toISOString(),
+        time:   isoTime_(r[cTime]),
         from:   parseInt(from, 10),
         to:     parseInt(dm[1], 10),
         amount: Number(r[cAmt])
@@ -448,6 +453,15 @@ function buildTransfersJson() {
 }
 
 /** Column lookup by prefix — response columns carry full question titles. */
+/** ISO time for a Timestamp cell, or null when the cell holds no valid
+ *  date. A form always writes one; a row typed or edited by hand may
+ *  not. Every view skips such rows instead of dying: one blank cell once
+ *  took down ?view=bills, and with it every site build (Dec 2026). */
+function isoTime_(v) {
+  var d = new Date(v);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 function colStartingWith(head, prefix) {
   for (var i = 0; i < head.length; i++) {
     if (String(head[i]).toLowerCase().indexOf(prefix.toLowerCase()) === 0) return i;
@@ -486,10 +500,11 @@ function buildPostsJson() {
 
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       var who = roster[String(r[cMail]).toLowerCase().trim()];
       if (!who || !r[cHead]) continue;  // unregistered account or empty row -> skip
       posts.push({
-        time:     new Date(r[cTime]).toISOString(),
+        time:     isoTime_(r[cTime]),
         // A roster row with no First/Last name falls back to the outlet
         name:     String(who.name || '').trim() || who.outlet || 'Staff',
         outlet:   who.outlet || '',
@@ -537,12 +552,13 @@ function buildStoriesJson() {
     var cStat = head.indexOf('Status');
     for (var j = 1; j < rows.length; j++) {
       var r = rows[j];
+      if (!isoTime_(r[cTime])) continue;   // hand-typed row with no valid timestamp: not a filing
       if (cStat >= 0 && r[cStat]) continue;
       if (cPdf < 0 || !r[cPdf]) continue;
       var who = outletByEmail[String(r[cMail]).toLowerCase().trim()];
       if (!who) continue;
       var entry = {
-        time:     new Date(r[cTime]).toISOString(),
+        time:     isoTime_(r[cTime]),
         outlet:   who,
         headline: String(r[cHead] || ''),
         dek:      cDek >= 0 ? String(r[cDek] || '') : '',
